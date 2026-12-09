@@ -1,16 +1,19 @@
 [package]
-name = "llama-cpp-2"
-description = "llama.cpp bindings for Rust"
-version = "0.1.161"
+name = "ov-llama-cpp-2"
+description = "llama.cpp bindings for Rust. A fork of llama-cpp-2 that builds llama.cpp with the OpenVINO NPU decode fix"
+version = "0.1.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/utilityai/llama-cpp-rs"
+repository = "https://github.com/SmorcIRL/llama-cpp-rs"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
+[lib]
+name = "llama_cpp_2"
+
 [dependencies]
 enumflags2 = "0.7.12"
-llama-cpp-sys-2 = { path = "../llama-cpp-sys-2", version = "0.1.161" }
+llama-cpp-sys-2 = { package = "ov-llama-cpp-sys-2", path = "../llama-cpp-sys-2", version = "0.1.0" }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 tracing-core = { workspace = true }
@@ -57,7 +60,7 @@ dynamic-backends = ["llama-cpp-sys-2/dynamic-backends"]
 
 
 [target.'cfg(all(target_os = "macos", any(target_arch = "aarch64", target_arch = "arm64")))'.dependencies]
-llama-cpp-sys-2 = { path = "../llama-cpp-sys-2", version = "0.1.161", features = [
+llama-cpp-sys-2 = { package = "ov-llama-cpp-sys-2", path = "../llama-cpp-sys-2", version = "0.1.0", features = [
     "metal",
 ] }
 
