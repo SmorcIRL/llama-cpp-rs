@@ -89,11 +89,14 @@ fn parse_target_os() -> Result<(TargetOs, String), String> {
 }
 
 fn get_cargo_target_dir() -> Result<PathBuf, Box<dyn std::error::Error>> {
-    let out_dir = env::var("OUT_DIR")?;
-    let path = PathBuf::from(out_dir);
-    let target_dir = path
+    let out_dir = PathBuf::from(env::var("OUT_DIR")?);
+    // OUT_DIR is <profile>/build/<package>/<hash>/out since Cargo 1.100,
+    // and <profile>/build/<package>-<hash>/out before.
+    let target_dir = out_dir
         .ancestors()
-        .nth(3)
+        .find(|dir| dir.ends_with("build"))
+        .and_then(Path::parent)
+        .or_else(|| out_dir.ancestors().nth(3))
         .ok_or("OUT_DIR is not deep enough")?;
     Ok(target_dir.to_path_buf())
 }
@@ -1539,7 +1542,8 @@ fn main() {
         _ => (),
     }
 
-    // copy DLLs to target
+    // copy DLLs to target. A copied .so links to a .so.N that is not copied, so check the
+    // link itself: exists() follows it, misses a stale link and hard_link then fails.
     if build_shared_libs {
         let libs_assets = extract_lib_assets(&out_dir, &target_os);
         for asset in libs_assets {
@@ -1548,7 +1552,7 @@ fn main() {
             let filename = filename.to_str().unwrap();
             let dst = target_dir.join(filename);
             debug_log!("HARD LINK {} TO {}", asset.display(), dst.display());
-            if !dst.exists() {
+            if dst.symlink_metadata().is_err() {
                 std::fs::hard_link(asset.clone(), dst).unwrap();
             }
 
@@ -1556,16 +1560,18 @@ fn main() {
             if target_dir.join("examples").exists() {
                 let dst = target_dir.join("examples").join(filename);
                 debug_log!("HARD LINK {} TO {}", asset.display(), dst.display());
-                if !dst.exists() {
+                if dst.symlink_metadata().is_err() {
                     std::fs::hard_link(asset.clone(), dst).unwrap();
                 }
             }
 
             // Copy DLLs to target/profile/deps as well for tests
-            let dst = target_dir.join("deps").join(filename);
-            debug_log!("HARD LINK {} TO {}", asset.display(), dst.display());
-            if !dst.exists() {
-                std::fs::hard_link(asset.clone(), dst).unwrap();
+            if target_dir.join("deps").exists() {
+                let dst = target_dir.join("deps").join(filename);
+                debug_log!("HARD LINK {} TO {}", asset.display(), dst.display());
+                if dst.symlink_metadata().is_err() {
+                    std::fs::hard_link(asset.clone(), dst).unwrap();
+                }
             }
         }
     }
