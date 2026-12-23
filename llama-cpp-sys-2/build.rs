@@ -730,7 +730,7 @@ fn main() {
             .pic(true);
 
         if matches!(target_os, TargetOs::Windows(WindowsVariant::Msvc)) {
-            common_wrapper_build.flag("/std:c++17");
+            common_wrapper_build.flag("/std:c++17").flag("/EHsc");
         }
 
         // Suppress cc's automatic C++ stdlib link when this build script already
@@ -915,6 +915,12 @@ fn main() {
             config.cflag(flag);
             config.cxxflag(flag);
         }
+    }
+
+    if matches!(target_os, TargetOs::Windows(WindowsVariant::Msvc)) {
+        // The cmake crate drops CMake's default /EHsc (https://github.com/rust-lang/cmake-rs/issues/133).
+        // Without it an exception skips the destructors, and a failed model load keeps its memory.
+        config.cxxflag("/EHsc");
     }
 
     config.static_crt(static_crt);
