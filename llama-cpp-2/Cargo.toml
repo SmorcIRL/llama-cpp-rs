@@ -1,6 +1,6 @@
 [package]
 name = "ov-llama-cpp-2"
-description = "llama.cpp bindings for Rust. A fork of llama-cpp-2 that builds llama.cpp with the OpenVINO NPU decode fix"
+description = "llama.cpp bindings for Rust. A fork of llama-cpp-2 that builds llama.cpp with the OpenVINO NPU decode fix and model loading from a callback"
 version = "0.1.1"
 edition = "2021"
 license = "MIT OR Apache-2.0"
