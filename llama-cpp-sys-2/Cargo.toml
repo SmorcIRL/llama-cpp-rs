@@ -1,7 +1,7 @@
 [package]
 name = "ov-llama-cpp-sys-2"
 description = "Low level bindings to llama.cpp. A fork of llama-cpp-sys-2 that builds llama.cpp with the OpenVINO NPU decode fix and model loading from a callback"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/SmorcIRL/llama-cpp-rs"
