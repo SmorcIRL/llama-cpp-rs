@@ -158,3 +158,24 @@ or if you have already cloned the project you can run:
 ```sh
 git submodule update --init --recursive
 ```
+
+## Releases of this fork
+
+`.github/workflows/weekly-release.yml` runs every Monday at 12:07 (Europe/Warsaw). It merges `ggml-org/llama.cpp` `master` and the branch of ggml-org/llama.cpp#34147 into the `ov-llama-cpp` branch of `SmorcIRL/llama.cpp`, raises the patch version, runs the checks, and publishes `ov-llama-cpp-sys-2` and `ov-llama-cpp-2`. When a merge or a check fails, nothing is published.
+
+It needs two secrets: `CARGO_REGISTRY_TOKEN`, and `LLAMA_CPP_DEPLOY_KEY`, an SSH key with write access to `SmorcIRL/llama.cpp`.
+
+If a merge conflicts, resolve it on that branch and start the workflow again:
+
+```sh
+git clone --branch ov-llama-cpp git@github.com:SmorcIRL/llama.cpp
+cd llama.cpp
+git merge origin/openvino-npu-decode-kv-rows
+git pull --no-rebase https://github.com/ggml-org/llama.cpp master
+git push
+gh workflow run weekly-release.yml --repo SmorcIRL/llama-cpp-rs
+```
+
+If a check fails, fix the code on `main` and start the workflow again.
+
+Once ggml-org/llama.cpp#34147 is merged, remove its merge from the workflow.

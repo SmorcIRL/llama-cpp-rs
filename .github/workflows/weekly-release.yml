@@ -1,0 +1,86 @@
+name: Weekly Release
+
+on:
+  schedule:
+    # GitHub can delay or drop runs at the start of an hour.
+    - cron: "7 12 * * 1"
+      timezone: "Europe/Warsaw"
+  workflow_dispatch:
+
+concurrency:
+  group: weekly-release
+
+permissions: {}
+
+jobs:
+  prepare:
+    name: Update llama.cpp and the version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.version.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SmorcIRL/llama.cpp
+          ref: ov-llama-cpp
+          path: llama-cpp-sys-2/llama.cpp
+          fetch-depth: 0
+          ssh-key: ${{ secrets.LLAMA_CPP_DEPLOY_KEY }}
+      - name: Merge llama.cpp master into our branch
+        working-directory: llama-cpp-sys-2/llama.cpp
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge --no-edit origin/openvino-npu-decode-kv-rows
+          git fetch https://github.com/ggml-org/llama.cpp master
+          git merge --no-edit FETCH_HEAD
+          git push origin HEAD
+      - name: Raise the version
+        id: version
+        run: |
+          old=$(cargo pkgid -p ov-llama-cpp-2)
+          old=${old##*@}
+          new=${old%.*}.$((${old##*.} + 1))
+          sed -i -E "/^version|ov-llama-cpp-sys-2/s/\"$old\"/\"$new\"/" llama-cpp-2/Cargo.toml llama-cpp-sys-2/Cargo.toml
+          cargo update --workspace
+          git commit -am "Release $new with ggml-org/llama.cpp@$(git -C llama-cpp-sys-2/llama.cpp rev-parse FETCH_HEAD)"
+          git push --force origin HEAD:refs/heads/weekly-release
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: prepare
+    permissions: read-all
+    uses: ./.github/workflows/llama-cpp-rs-check.yml
+    with:
+      ref: ${{ needs.prepare.outputs.commit }}
+
+  publish:
+    name: Publish ov-llama-cpp-sys-2 and ov-llama-cpp-2
+    needs: [prepare, check]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          submodules: recursive
+          ref: ${{ needs.prepare.outputs.commit }}
+          # The push to main needs the parent commit.
+          fetch-depth: 2
+      - name: Move main to the release
+        run: git push origin HEAD:main
+      - name: Publish
+        # The check job has built this commit from its packages. A second build
+        # would run llama.cpp's build scripts next to the token.
+        run: cargo publish --workspace --no-verify
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+      - name: Create the GitHub release
+        run: |
+          version=$(cargo pkgid -p ov-llama-cpp-2)
+          gh release create "v${version##*@}" --target "$(git rev-parse HEAD)" --notes "$(git log -1 --format=%s)"
+        env:
+          GH_TOKEN: ${{ github.token }}
