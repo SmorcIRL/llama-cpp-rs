@@ -23,6 +23,11 @@ include = [
     # `llama.cpp` already only includes the most important stuff
     # from https://github.com/ggml-org/ggml.
     "/llama.cpp/ggml",
+    # Backends this fork never builds. Without them the package stays under the
+    # 10 MB limit of crates.io.
+    "!/llama.cpp/ggml/src/ggml-cann",
+    "!/llama.cpp/ggml/src/ggml-hexagon",
+    "!/llama.cpp/ggml/src/ggml-opencl",
 
     # lLama.cpp's own sources.
     "/llama.cpp/include",
